@@ -2,7 +2,7 @@
 
 Plataforma web para practicar lógica de programación. Eliges un reto, escribes la solución en **Python, Java o Ruby** desde el navegador y la aplicación la evalúa al instante contra casos de prueba ocultos, mostrando el resultado caso por caso.
 
-Proyecto académico (miniproyecto) de la Universidad de San Buenaventura Cali.
+Proyecto académico para la materia Técnicas avanzadas de programación.
 
 ![Espacio de trabajo de CodeMaster con una solución en Python aceptada](capturas/11-resolver-python-aceptado.png)
 
@@ -11,7 +11,7 @@ Proyecto académico (miniproyecto) de la Universidad de San Buenaventura Cali.
 - **Banco de retos** con búsqueda y filtros por lenguaje y estado (resuelto, intentado, sin intentar).
 - **Espacio de trabajo dividido**: enunciado, ejemplos y firma a la izquierda; editor de código a la derecha.
 - **Editor con resaltado de sintaxis** (CodeMirror), autocompletado (`Ctrl + Espacio`), varios temas y plantilla inicial para cada lenguaje, con la firma de la función protegida contra edición.
-- **Evaluación automática** en Python, Java y Ruby, con veredicto *Aceptado*, *Rechazado* o *Error de compilación* y detalle de entrada, salida esperada y salida obtenida en cada caso.
+- **Evaluación automática** en Python, Java y Ruby, con veredicto _Aceptado_, _Rechazado_ o _Error de compilación_ y detalle de entrada, salida esperada y salida obtenida en cada caso.
 - **Restricciones por reto**: algunos prohíben la recursión o ciertas palabras clave (por ejemplo, resolver FizzBuzz sin `if`).
 - **Progreso e historial**: anillo de progreso, envíos recientes, estadísticas, filtros y el detalle de cada envío con su código.
 - **Cuentas de usuario** con registro e inicio de sesión.
@@ -32,12 +32,12 @@ Proyecto académico (miniproyecto) de la Universidad de San Buenaventura Cali.
 
 ## Tecnologías
 
-| Capa | Herramientas |
-|---|---|
-| Backend | Python, Flask, Flask-Login, Flask-WTF, SQLAlchemy |
+| Capa          | Herramientas                                                                            |
+| ------------- | --------------------------------------------------------------------------------------- |
+| Backend       | Python, Flask, Flask-Login, Flask-WTF, SQLAlchemy                                       |
 | Base de datos | SQLite (por defecto) o cualquier base compatible con SQLAlchemy mediante `DATABASE_URL` |
-| Frontend | Jinja2, CSS propio, JavaScript sin frameworks, CodeMirror 5 |
-| Evaluación | `exec` para Python; `javac`/`java` y `ruby` en subprocesos |
+| Frontend      | Jinja2, CSS propio, JavaScript sin frameworks, CodeMirror 5                             |
+| Evaluación    | `exec` para Python; `javac`/`java` y `ruby` en subprocesos                              |
 
 ## Requisitos
 

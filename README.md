@@ -4,6 +4,8 @@ Plataforma web para practicar lógica de programación. Eliges un reto, escribes
 
 Proyecto académico (miniproyecto) de la Universidad de San Buenaventura Cali.
 
+![Espacio de trabajo de CodeMaster con una solución en Python aceptada](capturas/11-resolver-python-aceptado.png)
+
 ## Funcionalidades
 
 - **Banco de retos** con búsqueda y filtros por lenguaje y estado (resuelto, intentado, sin intentar).
@@ -14,6 +16,19 @@ Proyecto académico (miniproyecto) de la Universidad de San Buenaventura Cali.
 - **Progreso e historial**: anillo de progreso, envíos recientes, estadísticas, filtros y el detalle de cada envío con su código.
 - **Cuentas de usuario** con registro e inicio de sesión.
 - Interfaz oscura con animaciones y transiciones entre páginas, que respeta la opción "reducir movimiento" del sistema.
+
+## Capturas
+
+<table>
+  <tr>
+    <td width="50%"><img src="capturas/04-problemas.png" alt="Lista de problemas con progreso y envíos recientes"><br><sub><b>Banco de retos</b> con progreso, filtros y envíos recientes</sub></td>
+    <td width="50%"><img src="capturas/12-resolver-python-rechazado.png" alt="Solución en Python rechazada con un caso fallido"><br><sub><b>Solución rechazada</b> con el detalle del caso que falló</sub></td>
+  </tr>
+  <tr>
+    <td><img src="capturas/16-resolver-palabra-prohibida.png" alt="Envío bloqueado por usar una palabra prohibida"><br><sub><b>Restricciones por reto</b>: FizzBuzz sin <code>if</code></sub></td>
+    <td><img src="capturas/20-historial.png" alt="Historial de envíos con estadísticas"><br><sub><b>Historial</b> con estadísticas y filtros</sub></td>
+  </tr>
+</table>
 
 ## Tecnologías
 

@@ -14,6 +14,7 @@ import tempfile
 from types import SimpleNamespace
 from typing import Any
 from urllib.parse import urlparse
+from dotenv import load_dotenv
 from flask_login import LoginManager, current_user, login_required, login_user, logout_user
 from flask import Flask, abort, redirect, render_template, request, url_for, flash
 from sqlalchemy.orm import joinedload
@@ -21,6 +22,7 @@ from models import Solution, User, Problem
 from forms import LoginForm, SignupForm
 from db import db
 
+load_dotenv()  # Lee SECRET_KEY (y DATABASE_URL opcional) desde el archivo .env
 
 app = Flask(__name__)
 

@@ -1,48 +1,74 @@
 {% extends 'header.html' %}
-{% block head %}
-{{ super() }}
 
-
-<title>Detalle de la Solución</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/view_solution.css') }}">
-{% endblock %}
-
+{% block title %}Envío · {{ solution.problem.name }}{% endblock %}
 
 {% block content %}
-<h1 style="text-align: center; margin: 20px 0 20px 0;">Detalle de la solución</h1>
-<main>
+{% set status = solution.summary.status %}
+<main class="page" style="display: flex; flex-direction: column; gap: 24px">
+    <a class="anim" href="{{ url_for('history') }}" style="--i: 0; display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); text-decoration: none; width: fit-content">
+        <svg class="icon"><use href="#i-chev-left"/></svg>Volver al historial
+    </a>
 
-    <div class="info">
-        <h2><strong>Problema:</strong> {{ solution.problem.name }}</h2>
-        <p><strong>Descripción:</strong> {{ solution.problem.description }}</p>
-        <p><strong>Fecha de Envío:</strong> {{ solution.timestamp }}</p>
-        <p><strong>Tu Código:</strong></p>
+    <div class="anim" style="--i: 1; display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-end; justify-content: space-between">
+        <div class="heading">
+            <p class="eyebrow">// envío #{{ solution.id }}</p>
+            <h1 class="page-title">{{ solution.problem.name }}</h1>
+            <p style="color: var(--text-2)">Enviado el {{ solution.timestamp | fecha }}</p>
+        </div>
+        <a class="btn btn-primary" href="{{ url_for('problem_detail', problem_id=solution.problem.id) }}">
+            Abrir problema <svg class="icon"><use href="#i-arrow-right"/></svg>
+        </a>
     </div>
 
-    <pre class="solution-code">{{ solution.code }}</pre>
-    <p><strong>Resultado:</strong></p>
-    <table class="table_results">
-        <tr>
-            <th>Entrada</th>
-            <th>Salida Esperada</th>
-            <th>Tu Salida</th>
-            <th>¿Pasó?</th>
-        </tr>
-        {% for case in solution.result %}
-
-        <tr>
-
-            <td>{{ case.input }}</td>
-            <td>{{ case.expected_output }}</td>
-            <td>{{ case.user_output }}</td>
-            <td>{% if case.passed %}✔️{% else %}❌{% endif %}</td>
-        </tr>
-        {% endfor %}
-    </table>
-    <div class="btns">
-        <a class="back-btn" href="{{ url_for('history') }}">Volver al historial</a>
-        <a class="problems-btn" href="{{ url_for('show_problems') }}">Volver a lista de problemas</a>
+    <div class="card card-pad anim" style="--i: 2; display: flex; flex-direction: column; gap: 16px">
+        <div class="verdict {{ status }}">
+            <svg class="icon" style="stroke-width: 2.2"><use href="#i-{{ 'check' if status == 'accepted' else 'x' if status == 'rejected' else 'alert' }}"/></svg>
+            <span class="verdict-title">{{ solution.summary.label }}</span>
+            {% if solution.summary.total %}<p>{{ solution.summary.passed }} / {{ solution.summary.total }} casos de prueba superados</p>{% endif %}
+        </div>
+        {% if status == 'error' %}
+        <pre class="error-box">{{ solution.summary.message }}</pre>
+        {% endif %}
     </div>
 
+    <div class="card code-card anim" style="--i: 3">
+        <div class="pane-head">
+            <span class="editor-label"><svg class="icon" style="width: 15px; height: 15px"><use href="#i-code"/></svg>Tu código</span>
+        </div>
+        <pre class="code-block">{{ solution.code }}</pre>
+    </div>
+
+    {% if status != 'error' %}
+    <div class="card table-wrap anim" style="--i: 4">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Caso</th>
+                    <th>Entrada</th>
+                    <th>Esperado</th>
+                    <th>Tu salida</th>
+                    <th>Resultado</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for case in solution.result %}
+                <tr style="--i: {{ [loop.index0, 15] | min }}">
+                    <td class="mono" style="color: var(--muted)">{{ loop.index }}</td>
+                    <td class="mono" style="font-size: 13px">{{ case.input | map('tojson') | join(', ') if case.input is iterable and case.input is not string else case.input }}</td>
+                    <td class="mono" style="font-size: 13px">{{ case.expected_output | tojson }}</td>
+                    <td class="mono" style="font-size: 13px; color: {{ 'var(--ok)' if case.passed else 'var(--err)' }}; max-width: 360px; white-space: pre-wrap; word-break: break-word">{{ case.user_output if case.user_output is string and not case.passed else case.user_output | tojson }}</td>
+                    <td>
+                        {% if case.passed %}
+                        <span class="badge accepted"><span class="dot"></span>Pasó</span>
+                        {% else %}
+                        <span class="badge error"><span class="dot"></span>Falló</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
 </main>
 {% endblock %}

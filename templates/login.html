@@ -1,42 +1,43 @@
 {% extends "base.html" %}
 
-
-{% block head %}
-{{ super() }}
-<title>Ingresar</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">
-
-{% endblock %}
+{% block title %}Ingresar{% endblock %}
 
 {% block body %}
-<main>
-    <div class="login">
-        <form method="POST" action="{{ url_for('login') }}">
-            {{ form.hidden_tag() }}
-            <p style="font-weight: 500; font-size: 24px; color: white; margin-bottom: 10px;">Login</p>
-            {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-            <ul class="flashes">
-                {% for category, message in messages %}
-                <li class="message">{{ message }}</li>
-                {% endfor %}
-            </ul>
-            {% endif %}
-            {% endwith %}
-            <label for=" username">Usuario*</label>
-            {{ form.username(class="input", placeholder="Ingresa tu usuario") }}
-            <label for="password">Contraseña*</label>
-            {{ form.password(class="input", placeholder="Ingresa tu contraseña") }}
-            <label for="remember_me" style="display: flex; align-items: center; margin-top: 10px;">
-                {{ form.remember_me(style="width: 16px; height: 16px; margin: 0; padding: 0;") }}
-                <span style="margin-left: 8px;">Recuérdame</span>
-            </label>
-            <button type="submit" class="login-btn">Ingresar</button>
+<div class="auth">
+    {% include "_auth_hero.html" %}
 
-            <div class="createAccount">
-                <p>¿No se ha registrado aún?</p><a href="{{ url_for('signup') }}">Crea una nueva cuenta</a>
+    <main class="auth-main">
+        <form class="auth-form anim" style="--i: 2" method="POST" action="{{ url_for('login', next=request.args.get('next')) }}">
+            {{ form.hidden_tag() }}
+            <div>
+                <h2>Ingresar</h2>
+                <p class="sub">Bienvenido de nuevo. Retoma donde lo dejaste.</p>
             </div>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+            <p class="flash {{ 'ok' if category == 'success' }}" role="alert">{{ message }}</p>
+            {% endfor %}
+            {% endwith %}
+
+            <div class="fields">
+                <label class="field">Usuario
+                    {{ form.username(class="input", placeholder="tu_usuario", autocomplete="username", autofocus=true) }}
+                </label>
+                <label class="field">Contraseña
+                    {{ form.password(class="input", placeholder="••••••••", autocomplete="current-password") }}
+                </label>
+                <label class="check">
+                    {{ form.remember_me() }}
+                    <span>Recuérdame</span>
+                </label>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">
+                Ingresar <svg class="icon" style="stroke-width: 2.2"><use href="#i-arrow-right"/></svg>
+            </button>
+            <p class="switch">¿No tienes cuenta? <a href="{{ url_for('signup') }}">Regístrate</a></p>
         </form>
-    </div>
-</main>
+    </main>
+</div>
 {% endblock %}

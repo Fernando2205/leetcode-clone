@@ -1,261 +1,354 @@
-{% extends 'header.html' %}
+{% extends 'base.html' %}
+
+{% block title %}{{ problem.name }}{% endblock %}
+{% block body_class %}workspace-body{% endblock %}
 
 {% block head %}
-
-{{ super() }}
-<title>Resolver {{ problem.name }}</title>
-<link rel="stylesheet" href="{{ url_for('static', filename = 'css/problem_detail.css') }}">
-<!-- CodeMirror core -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/codemirror.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/codemirror.min.js"></script>
-
-<!-- Languages -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/python/python.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/clike/clike.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/mode/ruby/ruby.min.js"></script>
-
-<!-- Autocomplete -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/addon/hint/show-hint.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/addon/hint/show-hint.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/addon/hint/anyword-hint.min.js"></script>
-
-<!-- Brackets and parentheses -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/addon/edit/matchbrackets.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/addon/edit/closebrackets.min.js"></script>
-
-
-
-<!-- CodeMirror themes -->
-<link rel="stylesheet"
-    href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/theme/tomorrow-night-bright.min.css">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/theme/isotope.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/addon/selection/active-line.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/theme/tomorrow-night-bright.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/theme/3024-night.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/theme/duotone-dark.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.5/theme/night.min.css">
 {% endblock %}
 
+{% block body %}
+{% set prev_id, next_id = neighbor_ids(problem.id) %}
+{% set status = summary.status if summary else None %}
+<div class="ws">
 
-{% block content %}
+    <header class="ws-bar">
+        <a class="brand" href="{{ url_for('show_problems') }}">
+            <span class="brand-mark"><svg class="icon"><use href="#i-code"/></svg></span>
+            <span class="brand-name">CodeMaster</span>
+        </a>
+        <span class="vsep"></span>
+        <nav class="ws-nav" aria-label="Navegación de problemas">
+            <a href="{{ url_for('show_problems') }}"><svg class="icon"><use href="#i-list"/></svg>Lista de problemas</a>
+            <a class="icon-btn {{ '' if prev_id else 'disabled' }}" href="{{ url_for('problem_detail', problem_id=prev_id) if prev_id else '#' }}" aria-label="Problema anterior"><svg class="icon"><use href="#i-chev-left"/></svg></a>
+            <a class="icon-btn {{ '' if next_id else 'disabled' }}" href="{{ url_for('problem_detail', problem_id=next_id) if next_id else '#' }}" aria-label="Problema siguiente"><svg class="icon"><use href="#i-chev-right"/></svg></a>
+        </nav>
+        <span class="spacer"></span>
+        <button type="submit" form="solution-form" class="btn btn-primary" id="submit-btn">
+            <svg class="icon" style="stroke-width: 2.2"><use href="#i-arrow-up"/></svg>
+            <span>Enviar solución</span>
+        </button>
+        <a class="icon-btn bordered" href="{{ url_for('history') }}" aria-label="Historial"><svg class="icon" style="width: 18px; height: 18px"><use href="#i-clock"/></svg></a>
+        {% include "_user_menu.html" %}
+    </header>
 
+    <div class="ws-panes">
 
+        <section class="pane pane-left anim" style="--i: 0">
+            <div class="pane-head" role="tablist">
+                <button type="button" class="tab" role="tab" aria-selected="true" data-tab="desc">
+                    <svg class="icon" style="width: 15px; height: 15px"><use href="#i-doc"/></svg>Descripción
+                </button>
+                <button type="button" class="tab" role="tab" aria-selected="false" data-tab="subs">
+                    <svg class="icon" style="width: 15px; height: 15px"><use href="#i-clock"/></svg>Mis envíos
+                    {% if submissions %}<span class="tab-count">{{ submissions | length }}</span>{% endif %}
+                </button>
+            </div>
 
-<h1 style="text-align: center; margin: 20px 0 20px 0">{{ problem.name }}</h1>
+            <div class="pane-body" data-panel="desc">
+                <div style="display: flex; flex-direction: column; gap: 12px">
+                    <h1 class="problem-title">{{ problem.id }}. {{ problem.name }}</h1>
+                    <div class="chips">
+                        {% set solved = submissions | selectattr('summary.status', 'equalto', 'accepted') | list %}
+                        {% if solved %}
+                        <span class="chip pill ok"><svg class="icon" style="width: 12px; height: 12px; stroke-width: 2.4"><use href="#i-check"/></svg>Resuelto</span>
+                        {% elif submissions %}
+                        <span class="chip pill warn"><svg class="icon" style="width: 12px; height: 12px; stroke-width: 2.4"><use href="#i-clock"/></svg>Intentado</span>
+                        {% endif %}
+                        {% if not problem.recursive %}<span class="chip pill rule">sin recursión</span>{% endif %}
+                        {% for word in problem.forbidden_words %}<span class="chip pill rule">sin {{ word }}</span>{% endfor %}
+                        <span class="chip pill">{{ problem.languages | join(' · ') }}</span>
+                    </div>
+                </div>
 
-<section class="examples-div">
-    <div class="examples">
-        <h2>Ejemplos de entrada y salida:</h2>
-        <br>
-        <h3>Caso 1:</h3>
-        <p><strong>Entrada:</strong> {{ problem.examples.correct.input }}</p>
-        <p><strong>Salida Esperada:</strong> {{ problem.examples.correct.output }}</p>
+                <p class="description">{{ problem.description }}</p>
 
-        <h3>Caso 2:</h3>
-        <p><strong>Entrada:</strong> {{ problem.examples.incorrect.input }}</p>
-        <p><strong>Salida Esperada:</strong> {{ problem.examples.incorrect.output }}</p>
+                <div class="section">
+                    <h2>Ejemplo 1</h2>
+                    <div class="example">
+                        <div><span>Entrada:</span> {{ problem.examples.correct.input }}</div>
+                        <div><span>Salida:</span>&nbsp; {{ problem.examples.correct.output }}</div>
+                    </div>
+                </div>
+                <div class="section">
+                    <h2>Ejemplo 2</h2>
+                    <div class="example">
+                        <div><span>Entrada:</span> {{ problem.examples.incorrect.input }}</div>
+                        <div><span>Salida:</span>&nbsp; {{ problem.examples.incorrect.output }}</div>
+                    </div>
+                </div>
+
+                <div class="section">
+                    <h2>Firma</h2>
+                    <div class="sig">
+                        <div><span>Parámetros</span><span>{% for p in problem.input_params %}{{ p.name }}: {{ p.type }}{{ ', ' if not loop.last }}{% endfor %}</span></div>
+                        <div><span>Retorna</span><span>{{ problem.output_type }}</span></div>
+                    </div>
+                </div>
+
+                {% if not problem.recursive %}
+                <div class="callout">
+                    <svg class="icon" style="width: 18px; height: 18px"><use href="#i-loop"/></svg>
+                    <p>Este reto <strong>no admite recursión</strong>: tu función <code>solution()</code> no puede llamarse a sí misma.</p>
+                </div>
+                {% endif %}
+                {% if problem.forbidden_words %}
+                <div class="callout">
+                    <svg class="icon" style="width: 18px; height: 18px"><use href="#i-ban"/></svg>
+                    <p>Palabras prohibidas: {% for word in problem.forbidden_words %}<code>{{ word }}</code>{{ ', ' if not loop.last }}{% endfor %}. Encuentra otra forma de resolverlo.</p>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="pane-body" data-panel="subs" hidden>
+                {% if submissions %}
+                <div class="subs">
+                    {% for s in submissions %}
+                    <a href="{{ url_for('view_solution', solution_id=s.id) }}">
+                        <span class="badge {{ s.summary.status }}"><span class="dot"></span>{{ s.summary.label }}</span>
+                        {% if s.summary.total %}<span class="mono" style="color: var(--text-2); font-size: 13px">{{ s.summary.passed }}/{{ s.summary.total }}</span>{% endif %}
+                        <time>{{ s.timestamp | fecha }}</time>
+                    </a>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="empty">Todavía no has enviado soluciones para este problema.</p>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="pane-right">
+            <form class="pane editor-pane anim" style="--i: 1" id="solution-form" method="POST" action="{{ url_for('submit_solution') }}">
+                <input type="hidden" name="problem_id" value="{{ problem.id }}">
+                <input type="hidden" name="language" id="language" value="{{ language or problem.languages[0] }}">
+                <div class="pane-head">
+                    <span class="editor-label"><svg class="icon" style="width: 15px; height: 15px"><use href="#i-code"/></svg>Código</span>
+                    <div class="segmented sm" role="radiogroup" aria-label="Lenguaje" id="lang-group">
+                        {% for lang in problem.languages %}
+                        <button type="button" role="radio" data-lang="{{ lang }}" aria-checked="false">{{ lang }}</button>
+                        {% endfor %}
+                    </div>
+                    <span class="spacer"></span>
+                    <label class="theme-label">Tema
+                        <select id="theme">
+                            <option value="midnight">Midnight</option>
+                            <option value="tomorrow-night-bright">Tomorrow Night Bright</option>
+                            <option value="3024-night">3024 Night</option>
+                            <option value="night">Night</option>
+                            <option value="duotone-dark">Duotone Dark</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="editor-wrap">
+                    <label for="solution_code" class="sr-only">Tu solución</label>
+                    <textarea id="solution_code" name="solution_code">{{ code or '' }}</textarea>
+                </div>
+                <div class="editor-foot">
+                    <span id="lang-label"></span><span id="cursor-pos">Ln 1, Col 1</span><span class="spacer"></span><span>Ctrl + Espacio: autocompletar</span>
+                </div>
+            </form>
+
+            <div class="pane result-pane anim" style="--i: 2" id="result-pane" aria-live="polite">
+                <div class="pane-head" style="padding: 10px 16px">
+                    <span style="font-size: 13px; color: var(--text-2)">Resultado</span>
+                </div>
+                {% if summary %}
+                <div class="result-body">
+                    <div class="verdict {{ status }}">
+                        <svg class="icon" style="stroke-width: 2.2"><use href="#i-{{ 'check' if status == 'accepted' else 'x' if status == 'rejected' else 'alert' }}"/></svg>
+                        <span class="verdict-title">{{ summary.label }}</span>
+                        {% if summary.total %}<p>{{ summary.passed }} / {{ summary.total }} casos de prueba superados</p>{% endif %}
+                    </div>
+                    {% if status == 'error' %}
+                    <pre class="error-box">{{ summary.message }}</pre>
+                    {% else %}
+                    <div class="case-tabs" role="tablist">
+                        {% for case in result %}
+                        <button type="button" class="tab" role="tab" aria-selected="{{ 'true' if loop.first else 'false' }}" data-case="{{ loop.index0 }}" style="--i: {{ loop.index0 }}">
+                            <span class="dot sm {{ 'ok' if case.passed else 'err' }}"></span>Caso {{ loop.index }}
+                        </button>
+                        {% endfor %}
+                    </div>
+                    {% for case in result %}
+                    <div class="io" data-case-panel="{{ loop.index0 }}" {{ 'hidden' if not loop.first }}>
+                        <div><span>Entrada</span><span>{{ case.input | map('tojson') | join(', ') if case.input is iterable and case.input is not string else case.input }}</span></div>
+                        <div><span>Esperado</span><span>{{ case.expected_output | tojson }}</span></div>
+                        <div><span>Tu salida</span><span class="{{ 'pass' if case.passed else 'fail' }}">{{ case.user_output if case.user_output is string and not case.passed else case.user_output | tojson }}</span></div>
+                    </div>
+                    {% endfor %}
+                    {% endif %}
+                </div>
+                {% else %}
+                <p class="result-hint"><svg class="icon"><use href="#i-arrow-up"/></svg>Envía tu solución para ver el resultado de cada caso de prueba.</p>
+                {% endif %}
+            </div>
+        </section>
     </div>
-    <div class="explanation">
-        <p>{{ problem.description }}</p>
-        <p>Solución recursiva permitida: {{ 'Sí' if problem.recursive else 'No' }}</p>
-        {% if problem.forbidden_words %}
-        <p>Palabras prohibidas: {{ problem.forbidden_words | join(', ') }}</p>
-        {% else %}
-        <p>No hay palabras prohibidas.</p>
-        {% endif %}
-    </div>
-
-
-    </div>
-</section>
-
-<main>
-    <form class="solution-form" id=" solution-form" method="POST" action="/submit_solution">
-        <input type="hidden" name="problem_id" value="{{ problem.id }}">
-        <div class="options">
-            <label for="language">Selecciona un lenguaje:</label>
-            <select id="language" name="language" onchange="updateEditor()">
-                <option value=""></option>
-                {% for lang in problem.languages %}
-                <option value="{{ lang }}">{{ lang }}</option>
-                {% endfor %}
-            </select>
-
-            <label for="theme" style="margin-left: 20px;">Tema del editor:</label>
-            <select id="theme" name="theme" onchange="changeTheme()">
-                <option value="default">Default</option>
-                <option value="3024-night">3024 Night</option>
-                <option value="tomorrow-night-bright">Tomorrow Night Bright</option>
-                <option value="night">Night</option>
-                <option value="isotope">Isotope</option>
-                <option value="duotone-dark">Duotone Dark</option>
-
-            </select>
-        </div>
-
-        <br><br>
-        <label for="solution_code">Ingresa tu solución:</label><br><br>
-        <textarea id="solution_code" name="solution_code" rows="20" cols="80"></textarea><br><br>
-        <input type="submit" value="Enviar solución">
-    </form>
-</main>
+</div>
 
 <script>
-    window.onload = function () {
-        var savedTheme = localStorage.getItem('code_editor_theme');
-        if (savedTheme) {
-            document.getElementById("theme").value = savedTheme;
-        }
-    };
-    function changeTheme() {
-        var theme = document.getElementById("theme").value;
-        editor.setOption("theme", theme);
-        localStorage.setItem('code_editor_theme', theme); // Save theme preference
-    }
-
-
-    var editor = CodeMirror.fromTextArea(document.getElementById("solution_code"), {
-        lineNumbers: true,
-        matchBrackets: true,
-        autoCloseBrackets: true,
-        theme: localStorage.getItem('code_editor_theme') || "3024-night", // Load saved theme or default
-        extraKeys: {
-            "Ctrl-Space": "autocomplete",
-        },
-        hintOptions: {
-            hint: CodeMirror.hint.anyword
-        }
-    });
-
-    var typeMapping = {
-        // Map Python data types to other languages
-        "Java": {
-            "int": "int",
-            "str": "String",
-            "float": "float",
-            "bool": "boolean",
-            "list": "List",
-            "list[int]": "int[]",
-        },
-    };
-
-    var templates = {
-        "Python": function (inputParams, outputType) {
-            let params = inputParams.map(param => `${param.name}: ${param.type}`).join(", ");
-            return `def solution(${params}) -> ${outputType}:
-    # Implementa tu solución aquí
-
-    return
-    `;
-        },
-        "Java": function (inputParams, outputType) {
-            let params = inputParams.map(param => `${typeMapping["Java"][param.type]} ${param.name}`).join(", ");
-
-            return `class Solution {
-    public static ${typeMapping["Java"][outputType]} solution(${params}) {
-        // Implementa tu solución aquí
-        
-    }
-}`;
-
-        },
-
-        "Ruby": function (inputParams, outputType) {
-            let params = inputParams.map(param => param.name).join(", ");
-            let typeComments = inputParams.map(param =>
-                `# @param ${param.name} [${param.type}]`).join("\n");
-            return `# Tipos de parámetros:
-${typeComments}
-# @return [${outputType}]
-def solution(${params})
-  # Implementa tu solución aquí
-  
-end`;
-        }
-
-    };
-
-    function updateEditor() {
-        var language = document.getElementById("language").value;
-        var baseCode = '';
-        if (templates[language]) {
-            baseCode = templates[language]({{ problem.input_params | tojson }}, '{{ problem.output_type }}');
-    }
-    editor.setValue(baseCode);
-
-    // Protect non-editable areas
-    var doc = editor.getDoc();
-    var lines = baseCode.split('\n');
-
-    if (language === "Python") {
-        var defLine = doc.getLine(0);
-        doc.markText({ line: 0, ch: 0 }, { line: 0, ch: defLine.length }, {
-            readOnly: true,
-            className: 'readonly-section'
+    (function () {
+        // ---- Pestañas del panel izquierdo ----
+        document.querySelectorAll('[data-tab]').forEach(function (tab) {
+            tab.addEventListener('click', function () {
+                document.querySelectorAll('[data-tab]').forEach(function (t) { t.setAttribute('aria-selected', t === tab); });
+                document.querySelectorAll('[data-panel]').forEach(function (p) { p.hidden = p.dataset.panel !== tab.dataset.tab; });
+            });
         });
-        // Posicionar el cursor después del comentario
-        editor.setCursor(2, 4);
-    } else if (language === "Java") {
-        // Protect class definition
-        doc.markText(
-            { line: 0, ch: 0 },
-            { line: 1, ch: 0 },
-            { readOnly: true, className: 'readonly-section' }
-        );
-        // Find and protect method signature line
-        var methodLine = lines.findIndex(line =>
-            line.trim().startsWith('public static')
-        );
-        doc.markText(
-            { line: methodLine, ch: 0 },
-            { line: methodLine + 1, ch: 0 },
-            { readOnly: true, className: 'readonly-section' }
-        );
-        // Protect closing braces
-        doc.markText(
-            { line: lines.length - 2, ch: 0 },
-            { line: lines.length, ch: 0 },
-            { readOnly: true, className: 'readonly-section' }
-        );
-        // Position cursor after method signature
-        editor.setCursor(methodLine + 1, 8);
-    } else if (language === "Ruby") {
-        var defLine = lines.findIndex(line => line.trim().startsWith('def solution'));
-        // Protect type documentation comments
-        for (let i = 0; i < defLine; i++) {
-            doc.markText(
-                { line: i, ch: 0 },
-                { line: i, ch: lines[i].length },
-                { readOnly: true, className: 'readonly-section' }
-            );
+
+        // ---- Pestañas de casos ----
+        document.querySelectorAll('[data-case]').forEach(function (tab) {
+            tab.addEventListener('click', function () {
+                document.querySelectorAll('[data-case]').forEach(function (t) { t.setAttribute('aria-selected', t === tab); });
+                document.querySelectorAll('[data-case-panel]').forEach(function (p) { p.hidden = p.dataset.casePanel !== tab.dataset.case; });
+            });
+        });
+
+        // ---- Editor ----
+        var themeSelect = document.getElementById('theme');
+        var savedTheme = localStorage.getItem('code_editor_theme') || 'midnight';
+        if (!themeSelect.querySelector('option[value="' + savedTheme + '"]')) savedTheme = 'midnight';
+        themeSelect.value = savedTheme;
+
+        var editor = CodeMirror.fromTextArea(document.getElementById('solution_code'), {
+            lineNumbers: true,
+            matchBrackets: true,
+            autoCloseBrackets: true,
+            styleActiveLine: true,
+            indentUnit: 4,
+            theme: savedTheme,
+            extraKeys: { 'Ctrl-Space': 'autocomplete' },
+            hintOptions: { hint: CodeMirror.hint.anyword }
+        });
+
+        // Recalcula medidas cuando carga la fuente monoespaciada (si no, las líneas se desalinean)
+        function remeasure() {
+            // CodeMirror puede posicionar la columna de números antes de conocer su ancho
+            // (p. ej. con "reducir movimiento" activo) y tapar el inicio de cada línea.
+            // Alternar fixedGutter fuerza a recalcular su posición.
+            editor.refresh();
+            editor.setOption('fixedGutter', false);
+            editor.setOption('fixedGutter', true);
+            editor.scrollTo(0, null);        }
+        setTimeout(remeasure, 0);
+        // Cada vez que cambie el ancho real de la columna de números, recalcula el editor
+        if (window.ResizeObserver) {
+            var lastGutterW = 0;
+            new ResizeObserver(function (entries) {
+                var w = Math.round(entries[0].contentRect.width);
+                if (w !== lastGutterW) { lastGutterW = w; requestAnimationFrame(remeasure); }
+            }).observe(editor.getGutterElement());
         }
-        // Protect function definition
-        doc.markText(
-            { line: defLine, ch: 0 },
-            { line: defLine, ch: lines[defLine].length },
-            { readOnly: true, className: 'readonly-section' }
-        );
-        // Protect end keyword
-        doc.markText(
-            { line: lines.length - 1, ch: 0 },
-            { line: lines.length, ch: 0 },
-            { readOnly: true, className: 'readonly-section' }
-        );
-        // Position cursor after comment
-        editor.setCursor(defLine + 2, 2);
-    }
-    editor.setOption("mode", language == "Python" ? "python" :
-        language == "Java" ? "text/x-java" :
-            language == "Ruby" ? "ruby" : null);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(remeasure);
+        window.addEventListener('load', remeasure);
+
+        themeSelect.addEventListener('change', function () {
+            editor.setOption('theme', themeSelect.value);
+            localStorage.setItem('code_editor_theme', themeSelect.value);
+        });
+
+        editor.on('cursorActivity', function () {
+            var c = editor.getCursor();
+            document.getElementById('cursor-pos').textContent = 'Ln ' + (c.line + 1) + ', Col ' + (c.ch + 1);
+        });
+
+        var typeMapping = {
+            'Java': { 'int': 'int', 'str': 'String', 'float': 'float', 'bool': 'boolean', 'list': 'List', 'list[int]': 'int[]' }
+        };
+
+        var templates = {
+            'Python': function (inputParams, outputType) {
+                var params = inputParams.map(function (p) { return p.name + ': ' + p.type; }).join(', ');
+                return 'def solution(' + params + ') -> ' + outputType + ':\n    # Implementa tu solución aquí\n\n    return\n';
+            },
+            'Java': function (inputParams, outputType) {
+                var params = inputParams.map(function (p) { return typeMapping['Java'][p.type] + ' ' + p.name; }).join(', ');
+                return 'class Solution {\n    public static ' + typeMapping['Java'][outputType] + ' solution(' + params + ') {\n        // Implementa tu solución aquí\n        \n    }\n}';
+            },
+            'Ruby': function (inputParams, outputType) {
+                var params = inputParams.map(function (p) { return p.name; }).join(', ');
+                var typeComments = inputParams.map(function (p) { return '# @param ' + p.name + ' [' + p.type + ']'; }).join('\n');
+                return '# Tipos de parámetros:\n' + typeComments + '\n# @return [' + outputType + ']\ndef solution(' + params + ')\n  # Implementa tu solución aquí\n  \nend';
+            }
+        };
+
+        var modes = { 'Python': 'python', 'Java': 'text/x-java', 'Ruby': 'ruby' };
+        var labels = { 'Python': 'Python 3', 'Java': 'Java', 'Ruby': 'Ruby' };
+        var inputParams = {{ problem.input_params | tojson }};
+        var outputType = {{ problem.output_type | tojson }};
+        var langInput = document.getElementById('language');
+        var langButtons = document.querySelectorAll('#lang-group [data-lang]');
+
+        function protect(language, lines) {
+            var doc = editor.getDoc();
+            var ro = { readOnly: true, className: 'readonly-section' };
+            if (language === 'Python') {
+                doc.markText({ line: 0, ch: 0 }, { line: 0, ch: lines[0].length }, ro);
+                editor.setCursor(2, 4);
+            } else if (language === 'Java') {
+                doc.markText({ line: 0, ch: 0 }, { line: 1, ch: 0 }, ro);
+                var m = lines.findIndex(function (l) { return l.trim().startsWith('public static'); });
+                doc.markText({ line: m, ch: 0 }, { line: m + 1, ch: 0 }, ro);
+                doc.markText({ line: lines.length - 2, ch: 0 }, { line: lines.length, ch: 0 }, ro);
+                editor.setCursor(m + 2, 8);
+            } else if (language === 'Ruby') {
+                var d = lines.findIndex(function (l) { return l.trim().startsWith('def solution'); });
+                for (var i = 0; i < d; i++) doc.markText({ line: i, ch: 0 }, { line: i, ch: lines[i].length }, ro);
+                doc.markText({ line: d, ch: 0 }, { line: d, ch: lines[d].length }, ro);
+                doc.markText({ line: lines.length - 1, ch: 0 }, { line: lines.length, ch: 0 }, ro);
+                editor.setCursor(d + 2, 2);
+            }
         }
 
+        function setLanguage(language, keepCode, focus) {
+            langInput.value = language;
+            langButtons.forEach(function (b) {
+                var on = b.dataset.lang === language;
+                b.classList.toggle('active', on);
+                b.setAttribute('aria-checked', on);
+            });
+            editor.setOption('mode', modes[language] || null);
+            document.getElementById('lang-label').textContent = labels[language] || language;
+            if (!keepCode && templates[language]) {
+                var code = templates[language](inputParams, outputType);
+                editor.setValue(code);
+                protect(language, code.split('\n'));
+            }
+            if (focus) editor.focus();
+        }
 
+        langButtons.forEach(function (b) {
+            b.addEventListener('click', function () {
+                if (b.dataset.lang === langInput.value) return;
+                setLanguage(b.dataset.lang, false, true);
+            });
+        });
 
-    // Add styles for read-only sections
-    var style = document.createElement('style');
-    style.textContent = `
-.readonly-section {
-    cursor: not-allowed;
-}`;
-    document.head.appendChild(style);
+        // Si venimos de un envío, conservamos el código; si no, cargamos la plantilla.
+        setLanguage(langInput.value, editor.getValue().trim() !== '');
+
+        document.getElementById('solution-form').addEventListener('submit', function () {
+            editor.save();
+            var btn = document.getElementById('submit-btn');
+            btn.classList.add('loading');
+            btn.querySelector('use').setAttribute('href', '#i-spinner');
+            btn.querySelector('span').textContent = 'Evaluando…';
+            document.getElementById('result-pane').classList.add('evaluating');
+        });
+    })();
 </script>
-
 {% endblock %}

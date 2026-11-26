@@ -1,0 +1,27 @@
+<section class="auth-hero">
+    <div class="brand anim" style="--i: 0">
+        <span class="brand-mark"><svg class="icon"><use href="#i-code"/></svg></span>
+        <span class="brand-name">CodeMaster</span>
+    </div>
+
+    <div class="auth-copy">
+        <h1 class="auth-title anim" style="--i: 1">Piensa el algoritmo.<br><span>Deja que los tests opinen.</span></h1>
+        <p class="anim" style="--i: 2">Resuelve retos de lógica en Python, Java o Ruby y recibe una evaluación inmediata caso por caso.</p>
+
+        <div class="snippet anim" style="--i: 3" aria-hidden="true">
+            <div class="snippet-head"><i></i><i></i><i></i><span>valid_parentheses.py</span></div>
+<pre><span class="k">def</span> <span class="f">solution</span>(s):
+    stack, pairs = [], {<span class="s">")"</span>: <span class="s">"("</span>, <span class="s">"]"</span>: <span class="s">"["</span>, <span class="s">"}"</span>: <span class="s">"{"</span>}
+    <span class="k">for</span> c <span class="k">in</span> s:
+        <span class="k">if</span> c <span class="k">in</span> pairs:
+            <span class="k">if not</span> stack <span class="k">or</span> stack.pop() != pairs[c]:
+                <span class="k">return</span> <span class="k">False</span>
+        <span class="k">else</span>:
+            stack.append(c)
+    <span class="k">return not</span> stack</pre>
+            <div class="snippet-foot"><svg class="icon"><use href="#i-check"/></svg>Aceptado · 3/3 casos superados</div>
+        </div>
+    </div>
+
+    <p class="auth-foot anim" style="--i: 4">Codemaster · Universidad de San Buenaventura Cali</p>
+</section>

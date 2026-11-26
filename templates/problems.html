@@ -1,35 +1,177 @@
 {% extends 'header.html' %}
 
-{% block head %}
-
-{{ super() }}
-
-
-<title>Aprende a Programar</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/problems.css') }}">
-{% endblock %}
+{% block title %}Problemas{% endblock %}
 
 {% block content %}
+<main class="page problems-layout">
 
-
-
-<main>
-    <h2 class="title">Bienvenido/a {{ current_user.username }}</h2>
-    <p class="subtitle">Selecciona un problema para resolver y mejorar tus habilidades de programación.</p>
-    <section class="problem-selection">
-
-        {% for problem in problems_arr %}
-        <div class="problem-container">
-
-            <h3>Problema: {{problem.name}}</h3>
-            <p>{{problem.description}}</p>
-
-            <button onclick="window.location.href='/problem/{{problem.id}}'">Resolver</button>
-
+    <section class="problems-main">
+        <div class="heading anim" style="--i: 0">
+            <p class="eyebrow">// banco de retos</p>
+            <h1 class="page-title">Problemas</h1>
+            <p class="lead">Resuelve retos de lógica en Python, Java o Ruby. Cada envío se evalúa contra casos de prueba ocultos.</p>
         </div>
-        {% endfor %}
 
+        <div class="toolbar anim" style="--i: 1">
+            <label class="search">
+                <svg class="icon"><use href="#i-search"/></svg>
+                <span class="sr-only">Buscar problema</span>
+                <input type="search" id="search" placeholder="Buscar problema…" autocomplete="off">
+            </label>
+            <div class="segmented" role="group" aria-label="Lenguaje" id="lang-filter">
+                <button type="button" class="active" data-lang="">Todos</button>
+                <button type="button" data-lang="Python">Python</button>
+                <button type="button" data-lang="Java">Java</button>
+                <button type="button" data-lang="Ruby">Ruby</button>
+            </div>
+            <label>
+                <span class="sr-only">Estado</span>
+                <select class="select" id="status-filter">
+                    <option value="">Todos los estados</option>
+                    <option value="solved">Resueltos</option>
+                    <option value="attempted">Intentados</option>
+                    <option value="todo">Sin intentar</option>
+                </select>
+            </label>
+        </div>
+
+        <div class="card table-wrap anim" style="--i: 2">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th style="width: 56px">Estado</th>
+                        <th>Título</th>
+                        <th>Restricciones</th>
+                        <th>Lenguajes</th>
+                        <th><span class="sr-only">Acción</span></th>
+                    </tr>
+                </thead>
+                <tbody id="problem-rows">
+                    {% for problem in problems_arr %}
+                    <tr class="row-link" data-href="{{ url_for('problem_detail', problem_id=problem.id) }}" data-name="{{ problem.name | lower }}" data-langs="{{ problem.languages_list | join(',') }}" data-status="{{ problem.status }}" style="--i: {{ loop.index0 }}">
+                        <td>
+                            {% if problem.status == 'solved' %}
+                            <svg class="icon status-icon" style="color: var(--ok); stroke-width: 2.2" role="img" aria-label="Resuelto"><use href="#i-check"/></svg>
+                            {% elif problem.status == 'attempted' %}
+                            <svg class="icon status-icon" style="color: var(--warn); stroke-width: 2.2" role="img" aria-label="Intentado"><use href="#i-clock"/></svg>
+                            {% else %}
+                            <span class="status-todo" role="img" aria-label="Sin intentar"></span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a class="problem-link" href="{{ url_for('problem_detail', problem_id=problem.id) }}"><span class="problem-num">{{ '%02d' % problem.id }}</span>{{ problem.name }}</a>
+                        </td>
+                        <td>
+                            <div class="chips">
+                                {% if not problem.recursive %}<span class="chip rule">sin recursión</span>{% endif %}
+                                {% for word in problem.forbidden_list %}<span class="chip rule">sin {{ word }}</span>{% endfor %}
+                                {% if problem.recursive and not problem.forbidden_list %}<span style="color: #6B7383">—</span>{% endif %}
+                            </div>
+                        </td>
+                        <td>
+                            <div class="chips">
+                                {% for lang in problem.languages_list %}<span class="chip">{{ lang }}</span>{% endfor %}
+                            </div>
+                        </td>
+                        <td>
+                            <a class="btn btn-sm" href="{{ url_for('problem_detail', problem_id=problem.id) }}">
+                                Resolver <svg class="icon" style="width: 14px; height: 14px"><use href="#i-arrow-right"/></svg>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            <p class="empty" id="no-results" hidden>Ningún problema coincide con los filtros.</p>
+        </div>
     </section>
+
+    <aside class="problems-side">
+        <div class="card card-pad anim" style="--i: 2; display: flex; flex-direction: column; gap: 20px">
+            <h2 class="card-title">Tu progreso</h2>
+            <div class="progress-row">
+                {% set circ = 276.46 %}
+                {% set filled = (progress.solved / progress.total * circ) if progress.total else 0 %}
+                <svg width="104" height="104" viewBox="0 0 104 104" role="img" aria-label="{{ progress.solved }} de {{ progress.total }} problemas resueltos" style="flex: none">
+                    <circle cx="52" cy="52" r="44" fill="none" stroke="#232833" stroke-width="10"/>
+                    {% if filled %}
+                    <circle class="ring-fill" cx="52" cy="52" r="44" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="{{ circ }}" stroke-dashoffset="{{ '%.1f' % (circ - filled) }}" transform="rotate(-90 52 52)"/>
+                    {% endif %}
+                    <text x="52" y="50" text-anchor="middle" fill="#E6E8EE" font-family="Space Grotesk, sans-serif" font-size="26" font-weight="700" data-count="{{ progress.solved }}">{{ progress.solved }}</text>
+                    <text x="52" y="70" text-anchor="middle" fill="#8C95A6" font-family="Inter, sans-serif" font-size="12">de {{ progress.total }}</text>
+                </svg>
+                <div class="legend">
+                    <div><span class="dot ok"></span><span>Resueltos</span><strong data-count="{{ progress.solved }}">{{ progress.solved }}</strong></div>
+                    <div><span class="dot warn"></span><span>Intentados</span><strong data-count="{{ progress.attempted }}">{{ progress.attempted }}</strong></div>
+                    <div><span class="dot"></span><span>Pendientes</span><strong data-count="{{ progress.todo }}">{{ progress.todo }}</strong></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card card-pad anim" style="--i: 3; display: flex; flex-direction: column; gap: 12px">
+            <div style="display: flex; align-items: center; justify-content: space-between">
+                <h2 class="card-title">Envíos recientes</h2>
+                {% if recent %}<a href="{{ url_for('history') }}" style="font-size: 13px; color: var(--accent); text-decoration: none">Ver todo</a>{% endif %}
+            </div>
+            {% if recent %}
+            <div class="recent">
+                {% for s in recent %}
+                <a href="{{ url_for('view_solution', solution_id=s.id) }}">
+                    <span class="dot {{ 'ok' if s.summary.status == 'accepted' else 'warn' if s.summary.status == 'rejected' else 'err' }}"></span>
+                    <span class="recent-body">
+                        <span class="recent-title">{{ s.problem.name }}</span>
+                        <span class="recent-meta">{{ s.summary.label }}{% if s.summary.total %} · {{ s.summary.passed }}/{{ s.summary.total }} casos{% endif %}</span>
+                    </span>
+                    <span class="recent-time">{{ s.timestamp.strftime('%d/%m %H:%M') }}</span>
+                </a>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p style="color: var(--text-2); font-size: 13px; line-height: 1.5">Aún no has enviado soluciones. Elige un problema y empieza.</p>
+            {% endif %}
+        </div>
+
+        <div class="note anim" style="--i: 4">
+            <p>reglas</p>
+            <p>Algunos retos <strong>prohíben la recursión</strong> o ciertas palabras clave. Lo verás marcado en la columna Restricciones.</p>
+        </div>
+    </aside>
 </main>
 
+<script>
+    (function () {
+        var rows = Array.from(document.querySelectorAll('#problem-rows tr'));
+        var search = document.getElementById('search');
+        var status = document.getElementById('status-filter');
+        var langButtons = document.querySelectorAll('#lang-filter button');
+        var empty = document.getElementById('no-results');
+        var lang = '';
+
+        function apply() {
+            var q = search.value.trim().toLowerCase();
+            var st = status.value;
+            var visible = 0;
+            rows.forEach(function (row) {
+                var show = (!q || row.dataset.name.indexOf(q) !== -1)
+                    && (!lang || row.dataset.langs.split(',').indexOf(lang) !== -1)
+                    && (!st || row.dataset.status === st);
+                if (show && row.hidden) row.style.setProperty('--i', visible);
+                row.hidden = !show;
+                if (show) visible++;
+            });
+            empty.hidden = visible !== 0;
+        }
+
+        langButtons.forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                langButtons.forEach(function (b) { b.classList.remove('active'); });
+                btn.classList.add('active');
+                lang = btn.dataset.lang;
+                apply();
+            });
+        });
+        search.addEventListener('input', apply);
+        status.addEventListener('change', apply);
+    })();
+</script>
 {% endblock %}

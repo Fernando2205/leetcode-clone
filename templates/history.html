@@ -1,42 +1,75 @@
 {% extends 'header.html' %}
-{% block head %}
-{{ super() }}
 
-
-<title>Historial de Soluciones</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/history.css') }}">
-{% endblock %}
-
+{% block title %}Historial{% endblock %}
 
 {% block content %}
-
-<main>
-    <h1>Historial de Soluciones</h1>
-
-    {% if solutions %}
-    <div class="sort-controls">
-        <a href="{{ url_for('history', sort='asc') }}" class="sort-btn {% if current_sort == 'asc' %}active{% endif %}">
-            <i class="fa-solid fa-arrow-up-wide-short"></i> Más antiguas
-        </a>
-        <a href="{{ url_for('history', sort='desc') }}"
-            class="sort-btn {% if current_sort == 'desc' %}active{% endif %}">
-            <i class="fa-solid fa-arrow-down-wide-short"></i> Más recientes
-        </a>
-    </div>
-    <div class="solutions-container">
-        <ul>
-            {% for solution in solutions %}
-            <a href="{{ url_for('view_solution', solution_id=solution.id) }}">
-                <li>
-                    {{ solution.id }}. Problema: {{ solution.problem.name }}
-                </li>
+<main class="page" style="display: flex; flex-direction: column; gap: 28px">
+    <div class="anim" style="--i: 0; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-end; justify-content: space-between">
+        <div class="heading">
+            <p class="eyebrow">// tus envíos</p>
+            <h1 class="page-title">Historial</h1>
+        </div>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap">
+            <nav class="segmented" aria-label="Filtrar envíos">
+                <a href="{{ url_for('history', filter='all', sort=current_sort) }}" class="{{ 'active' if current_filter == 'all' }}">Todos</a>
+                <a href="{{ url_for('history', filter='accepted', sort=current_sort) }}" class="{{ 'active' if current_filter == 'accepted' }}">Aceptados</a>
+                <a href="{{ url_for('history', filter='errors', sort=current_sort) }}" class="{{ 'active' if current_filter == 'errors' }}">Con errores</a>
+            </nav>
+            <a class="btn" style="min-height: 46px; border-radius: 10px" href="{{ url_for('history', filter=current_filter, sort='asc' if current_sort == 'desc' else 'desc') }}">
+                <svg class="icon"><use href="#i-sort"/></svg>{{ 'Más recientes' if current_sort == 'desc' else 'Más antiguos' }}
             </a>
-            {% endfor %}
-        </ul>
+        </div>
     </div>
-    {% else %}
-    <p class="no-solutions-text">No tienes soluciones enviadas</p>
-    {% endif %}
-    <a class="problems-btn" href="{{ url_for('show_problems') }}">Volver a problemas</a>
+
+    <div class="stats">
+        <div class="card stat anim" style="--i: 1"><span>Envíos</span><span class="stat-value" data-count="{{ stats.total }}">{{ stats.total }}</span></div>
+        <div class="card stat anim" style="--i: 2"><span>Aceptados</span><span class="stat-value" style="color: var(--ok)" data-count="{{ stats.accepted }}">{{ stats.accepted }}</span></div>
+        <div class="card stat anim" style="--i: 3"><span>Problemas resueltos</span><span class="stat-value"><span data-count="{{ stats.solved }}">{{ stats.solved }}</span> <small>/ {{ stats.problems }}</small></span></div>
+    </div>
+
+    <div class="card table-wrap anim" style="--i: 4">
+        {% if solutions %}
+        <table class="table" style="min-width: 720px">
+            <thead>
+                <tr>
+                    <th style="padding-left: 24px">Problema</th>
+                    <th>Resultado</th>
+                    <th>Casos</th>
+                    <th>Fecha</th>
+                    <th><span class="sr-only">Acción</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in solutions %}
+                <tr class="row-link" data-href="{{ url_for('view_solution', solution_id=s.id) }}" style="--i: {{ [loop.index0, 15] | min }}">
+                    <td style="padding: 16px 8px 16px 24px; font-weight: 500; font-size: 15px">{{ s.problem.name }}</td>
+                    <td><span class="badge {{ s.summary.status }}"><span class="dot"></span>{{ s.summary.label }}</span></td>
+                    <td>
+                        {% if s.summary.total %}
+                        <div class="cases">
+                            <div class="bar"><div class="{{ s.summary.status }}" style="--i: {{ [loop.index0, 15] | min }}; width: {{ (s.summary.passed / s.summary.total * 100) | round | int }}%"></div></div>
+                            <span>{{ s.summary.passed }}/{{ s.summary.total }}</span>
+                        </div>
+                        {% else %}
+                        <span style="color: #6B7383">—</span>
+                        {% endif %}
+                    </td>
+                    <td style="color: var(--text-2); font-size: 13px">{{ s.timestamp | fecha }}</td>
+                    <td style="padding-right: 24px">
+                        <a class="btn btn-sm" href="{{ url_for('view_solution', solution_id=s.id) }}">
+                            <svg class="icon" style="width: 14px; height: 14px"><use href="#i-code"/></svg>Ver código
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty">
+            <p>{{ 'No tienes soluciones enviadas todavía.' if current_filter == 'all' else 'No hay envíos con este filtro.' }}</p>
+            <a class="btn btn-primary" href="{{ url_for('show_problems') }}">Ir a problemas</a>
+        </div>
+        {% endif %}
+    </div>
 </main>
 {% endblock %}

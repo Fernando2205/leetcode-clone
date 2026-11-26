@@ -1,0 +1,27 @@
+<div class="user-menu" data-user-menu>
+    <button type="button" class="user-btn" aria-haspopup="true" aria-expanded="false">
+        <span class="avatar">{{ current_user.username[:2] }}</span>
+        <span class="user-name">{{ current_user.username }}</span>
+        <svg class="icon" style="color: var(--text-2)"><use href="#i-chev-down"/></svg>
+    </button>
+    <div class="user-dropdown">
+        <a href="{{ url_for('history') }}"><svg class="icon"><use href="#i-clock"/></svg>Historial</a>
+        <a href="{{ url_for('logout') }}"><svg class="icon"><use href="#i-logout"/></svg>Cerrar sesión</a>
+    </div>
+</div>
+<script>
+    (function () {
+        var menus = document.querySelectorAll('[data-user-menu]');
+        var menu = menus[menus.length - 1];
+        var btn = menu.querySelector('button');
+        btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var open = menu.classList.toggle('open');
+            btn.setAttribute('aria-expanded', open);
+        });
+        document.addEventListener('click', function () {
+            menu.classList.remove('open');
+            btn.setAttribute('aria-expanded', 'false');
+        });
+    })();
+</script>

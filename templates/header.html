@@ -1,43 +1,17 @@
-{% include "base.html" %}
-
-{% block head %}
-
-
-
-<link rel="stylesheet" href="{{ url_for('static', filename='css/header.css') }}">
-<script src="https://kit.fontawesome.com/e93ccfb9a4.js" crossorigin="anonymous"></script>
-<script src="{{ url_for('static', filename='js/header_dropdown.js') }}"></script>
-{% endblock %}
-
+{% extends "base.html" %}
 
 {% block body %}
-<header>
-    <nav class="main_nav">
-        <a href="{{ url_for('show_problems') }}">
-            <h1 style="font-size: 28px;">CodeMaster</h1>
+<header class="topbar">
+    <nav class="topbar-inner">
+        <a class="brand" href="{{ url_for('show_problems') }}">
+            <span class="brand-mark"><svg class="icon"><use href="#i-code"/></svg></span>
+            <span class="brand-name">CodeMaster</span>
         </a>
-        <label id="togglerLable" for="toggleChecker">
-            <div class="checkboxtoggler">
-                <div class="line-1"></div>
-                <div class="line-2"></div>
-                <div class="line-3"></div>
-            </div>
-        </label>
-        <div class="profile">
-
-            <a href="{{ url_for('history') }}" class="history-link"><i class="fa-regular fa-clock"></i></a>
-            <img style="object-fit: cover;"
-                src="https://static.vecteezy.com/system/resources/previews/019/879/186/non_2x/user-icon-on-transparent-background-free-png.png"
-                alt="Profile Picture">
-            <!-- <p>{{ current_user.username }}</p> -->
-            <div class="dropdown-container">
-                <p>{{ current_user.username }}</p>
-                <i class="fa-solid fa-caret-down" id="dropdown-toggle"></i>
-                <div class="dropdown-menu" id="dropdown-menu">
-                    <a href="{{ url_for('logout') }}">Cerrar Sesión</a>
-                </div>
-            </div>
+        <div class="nav-links">
+            <a href="{{ url_for('show_problems') }}" class="{{ 'active' if request.endpoint == 'show_problems' }}">Problemas</a>
+            <a href="{{ url_for('history') }}" class="{{ 'active' if request.endpoint in ('history', 'view_solution') }}">Historial</a>
         </div>
+        {% include "_user_menu.html" %}
     </nav>
 </header>
 {% block content %}{% endblock %}

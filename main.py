@@ -11,10 +11,11 @@ import shutil
 import subprocess
 import json
 import tempfile
+from types import SimpleNamespace
 from typing import Any
 from urllib.parse import urlparse
 from flask_login import LoginManager, current_user, login_required, login_user, logout_user
-from flask import Flask, redirect, render_template, request, url_for, flash
+from flask import Flask, abort, redirect, render_template, request, url_for, flash
 from sqlalchemy.orm import joinedload
 from models import Solution, User, Problem
 from forms import LoginForm, SignupForm
@@ -90,7 +91,7 @@ def signup():
         user.set_password(form.password.data)
         db.session.add(user)
         db.session.commit()
-        flash('Felicitaciones, ahora estás registrado!')
+        flash('¡Cuenta creada! Ya puedes ingresar.', 'success')
         return redirect(url_for('login'))
     return render_template('signup.html', title='Registrarse', form=form)
 
@@ -104,14 +105,109 @@ def logout():
     return redirect(url_for('login'))
 
 
+MONTHS_ES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun',
+             'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+
+
+@app.template_filter('fecha')
+def format_date(value) -> str:
+    """
+    Formats a datetime as '28 nov 2024 · 17:07'.
+    """
+    if not value:
+        return ''
+    return f"{value.day} {MONTHS_ES[value.month - 1]} {value.year} · {value.strftime('%H:%M')}"
+
+
+def summarize_result(result: Any) -> dict:
+    """
+    Summarizes an evaluation result into a status, label and passed/total counts.
+    """
+    if isinstance(result, str):
+        return {'status': 'error', 'label': 'Error', 'passed': 0, 'total': 0, 'message': result}
+    total = len(result)
+    passed = sum(1 for case in result if case.get('passed'))
+    if total == 1 and not passed and result[0].get('input') == '':
+        return {'status': 'error', 'label': 'Error de compilación', 'passed': 0, 'total': 0,
+                'message': result[0].get('user_output', '')}
+    if total and passed == total:
+        return {'status': 'accepted', 'label': 'Aceptado', 'passed': passed, 'total': total, 'message': ''}
+    return {'status': 'rejected', 'label': 'Rechazado', 'passed': passed, 'total': total, 'message': ''}
+
+
+def load_problem_fields(problem: Problem) -> SimpleNamespace:
+    """
+    Returns a read-only copy of a problem with its JSON columns decoded,
+    so the ORM object is never modified (which would trigger an autoflush).
+    """
+    return SimpleNamespace(
+        id=problem.id,
+        name=problem.name,
+        description=problem.description,
+        recursive=problem.recursive,
+        output_type=problem.output_type,
+        languages=json.loads(problem.languages),
+        forbidden_words=json.loads(problem.forbidden_words or '[]'),
+        input_params=json.loads(problem.input_params),
+        examples=json.loads(problem.examples),
+        test_cases=json.loads(problem.test_cases),
+    )
+
+
+@app.template_global()
+def neighbor_ids(problem_id: int) -> tuple:
+    """
+    Returns the ids of the previous and next problems (or None).
+    """
+    prev = Problem.query.filter(Problem.id < problem_id).order_by(Problem.id.desc()).first()
+    nxt = Problem.query.filter(Problem.id > problem_id).order_by(Problem.id.asc()).first()
+    return (prev.id if prev else None, nxt.id if nxt else None)
+
+
+def user_solutions(problem_id: int | None = None) -> list:
+    """
+    Returns the current user's solutions (newest first) with a parsed summary.
+    """
+    query = Solution.query.options(joinedload(Solution.problem)).filter_by(user_id=current_user.id)
+    if problem_id is not None:
+        query = query.filter_by(problem_id=problem_id)
+    solutions = query.order_by(Solution.timestamp.desc()).all()
+    for solution in solutions:
+        solution.summary = summarize_result(json.loads(solution.result))
+    return solutions
+
+
 @app.route('/problems')
 @login_required
 def show_problems():
     """
     Displays the list of available problems.
     """
-    problems = Problem.query.all()
-    return render_template('problems.html', problems_arr=problems)
+    problems = Problem.query.order_by(Problem.id).all()
+    solutions = user_solutions()
+
+    status = {}
+    for solution in solutions:
+        if solution.summary['status'] == 'accepted':
+            status[solution.problem_id] = 'solved'
+        else:
+            status.setdefault(solution.problem_id, 'attempted')
+
+    for problem in problems:
+        problem.status = status.get(problem.id, 'todo')
+        problem.languages_list = json.loads(problem.languages)
+        problem.forbidden_list = json.loads(problem.forbidden_words or '[]')
+
+    solved = sum(1 for p in problems if p.status == 'solved')
+    attempted = sum(1 for p in problems if p.status == 'attempted')
+    progress = {
+        'solved': solved,
+        'attempted': attempted,
+        'todo': len(problems) - solved - attempted,
+        'total': len(problems),
+    }
+    return render_template('problems.html', problems_arr=problems, progress=progress,
+                           recent=solutions[:4])
 
 
 @app.route('/problem/<int:problem_id>')
@@ -120,13 +216,9 @@ def problem_detail(problem_id):
     """
     Displays the details of a specific problem.
     """
-    problem = Problem.query.get_or_404(problem_id)
-    problem.languages = json.loads(problem.languages)
-    problem.forbidden_words = json.loads(problem.forbidden_words)
-    problem.input_params = json.loads(problem.input_params)
-    problem.examples = json.loads(problem.examples)
-    problem.test_cases = json.loads(problem.test_cases)
-    return render_template('problem_detail.html', problem=problem)
+    problem = load_problem_fields(Problem.query.get_or_404(problem_id))
+    return render_template('problem_detail.html', problem=problem,
+                           submissions=user_solutions(problem.id))
 
 
 @app.route('/submit_solution', methods=['POST'])
@@ -140,16 +232,20 @@ def submit_solution():
     language = request.form.get('language')
 
     problem = Problem.query.get_or_404(problem_id)
-    if not problem:
-        return "Problema no encontrado", 404
+
+    def render_result(result):
+        return render_template('problem_detail.html', problem=load_problem_fields(problem), result=result,
+                               summary=summarize_result(result), code=solution_code,
+                               language=language, submissions=user_solutions(problem.id),
+                               is_string=is_string)
 
     forbidden_words = json.loads(problem.forbidden_words)
     for forbidden_word in forbidden_words:
         if solution_code and re.search(r'\b' + re.escape(forbidden_word) + r'\b', solution_code):
-            return render_template('evaluation_result.html', result=f"Error: Uso de palabra prohibida '{forbidden_word}'", problem=problem, is_string=is_string)
+            return render_result(f"Uso de palabra prohibida '{forbidden_word}'")
 
     if problem.recursive is False and check_recursion(solution_code, 'solution'):
-        return render_template('evaluation_result.html', result="Error: No se admite solución recursiva", problem=problem, is_string=is_string)
+        return render_result("No se admite solución recursiva")
 
     test_cases = json.loads(problem.test_cases)
     input_params = json.loads(problem.input_params)
@@ -171,7 +267,7 @@ def submit_solution():
 
     db.session.add(solution)
     db.session.commit()
-    return render_template('evaluation_result.html', result=result, problem=problem, is_string=is_string)
+    return render_result(result)
 
 
 @app.route('/history')
@@ -181,18 +277,25 @@ def history():
     Displays the history of solutions submitted by the user.
     """
     sort_order = request.args.get('sort', 'desc')  # Default to descending
+    current_filter = request.args.get('filter', 'all')
 
-    query = Solution.query.options(joinedload(
-        Solution.problem)).filter_by(user_id=current_user.id)
+    solutions = user_solutions()
+    stats = {
+        'total': len(solutions),
+        'accepted': sum(1 for s in solutions if s.summary['status'] == 'accepted'),
+        'solved': len({s.problem_id for s in solutions if s.summary['status'] == 'accepted'}),
+        'problems': Problem.query.count(),
+    }
 
+    if current_filter == 'accepted':
+        solutions = [s for s in solutions if s.summary['status'] == 'accepted']
+    elif current_filter == 'errors':
+        solutions = [s for s in solutions if s.summary['status'] != 'accepted']
     if sort_order == 'asc':
-        solutions = query.order_by(Solution.timestamp.asc()).all()
-    else:
-        solutions = query.order_by(Solution.timestamp.desc()).all()
+        solutions.reverse()
 
-    for solution in solutions:
-        solution.result = json.loads(solution.result)
-    return render_template('history.html', solutions=solutions, current_sort=sort_order)
+    return render_template('history.html', solutions=solutions, current_sort=sort_order,
+                           current_filter=current_filter, stats=stats)
 
 
 @app.route('/solution/<int:solution_id>')
@@ -203,8 +306,11 @@ def view_solution(solution_id):
     """
     solution = Solution.query.options(joinedload(
         Solution.problem)).get_or_404(solution_id)
+    if solution.user_id != current_user.id:
+        abort(404)
     solution.result = json.loads(solution.result)
-    return render_template('view_solution.html', solution=solution,)
+    solution.summary = summarize_result(solution.result)
+    return render_template('view_solution.html', solution=solution, is_string=is_string)
 
 
 def evaluate_python_code(solution_code: str, test_cases: list) -> list:

@@ -7,6 +7,7 @@ to solve programming problems and submit their solutions for evaluation.
 """
 import os
 import re
+import shutil
 import subprocess
 import json
 import tempfile
@@ -296,6 +297,30 @@ def evaluate_ruby_code(solution_code: str, test_cases: list) -> list:
     return results
 
 
+def resolve_java_commands(env: dict[str, str]) -> tuple[str, str, dict[str, str]]:
+    """
+    Finds the javac/java executables: first in JAVA_HOME, then in the PATH.
+    """
+    java_home = env.get('JAVA_HOME')
+    if java_home:
+        bin_dir = os.path.join(java_home, 'bin')
+        javac_path = shutil.which('javac', path=bin_dir)
+        java_path = shutil.which('java', path=bin_dir)
+        if javac_path and java_path:
+            env['PATH'] = f"{bin_dir}{os.pathsep}{env.get('PATH', '')}"
+            return javac_path, java_path, env
+
+    javac_path = shutil.which('javac', path=env.get('PATH'))
+    java_path = shutil.which('java', path=env.get('PATH'))
+    if javac_path and java_path:
+        return javac_path, java_path, env
+
+    raise FileNotFoundError(
+        "No se encontró Java (javac/java). Instala un JDK 17 o superior "
+        "y asegúrate de que esté en el PATH o en JAVA_HOME."
+    )
+
+
 def evaluate_java_code(solution_code: str, test_cases: list, input_params: list) -> list:
     """Evaluates Java code with test cases"""
     results = []
@@ -312,14 +337,20 @@ def evaluate_java_code(solution_code: str, test_cases: list, input_params: list)
         with open(main_path, 'w', encoding='utf-8') as f:
             f.write(wrapper_code)
 
-        # Ensure JAVA_HOME is set for subprocess
         env = os.environ.copy()
-        if 'JAVA_HOME' not in env:
-            env['JAVA_HOME'] = '/app/.apt/usr/lib/jvm/openjdk-21'
-        
+        try:
+            javac_cmd, java_cmd, env = resolve_java_commands(env)
+        except FileNotFoundError as e:
+            return [{
+                'input': '',
+                'expected_output': '',
+                'user_output': str(e),
+                'passed': False
+            }]
+
         # Compile Java files
         compile_process = subprocess.run(
-            ['javac', solution_path, main_path],
+            [javac_cmd, solution_path, main_path],
             capture_output=True,
             text=True,
             check=False,
@@ -331,7 +362,8 @@ def evaluate_java_code(solution_code: str, test_cases: list, input_params: list)
             return [{
                 'input': '',
                 'expected_output': '',
-                'user_output': compile_process.stderr,
+                # Hide the temporary folder path so only "Solution.java:N: error..." is shown
+                'user_output': compile_process.stderr.replace(temp_dir + os.sep, ''),
                 'passed': False
             }]
 
@@ -343,7 +375,7 @@ def evaluate_java_code(solution_code: str, test_cases: list, input_params: list)
 
                 # Run Java code
                 process = subprocess.run(
-                    ['java', '-cp', temp_dir, 'Main'] + input_data,
+                    [java_cmd, '-cp', temp_dir, 'Main'] + input_data,
                     capture_output=True,
                     text=True,
                     check=False,
